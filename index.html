@@ -4,65 +4,58 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Mapa de Rutas de Transporte - Planta DN</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif; }
-    html, body { width: 100%; height: 100vh; overflow: hidden; background: #f4f6f8; -webkit-tap-highlight-color: transparent; }
-    @supports (height: 100dvh) { html, body { height: 100dvh; } }
-    body { display: flex; flex-direction: column; }
 
-    /* BARRA SUPERIOR */
+  <!-- CDN Cloudflare (cdnjs) para evitar bloqueos en redes móviles -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+
+    /* Parche de retrocompatibilidad estricta para WebViews y navegadores móviles */
+    body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; background: #f4f6f8; }
+    @supports (height: 100dvh) { body { height: 100dvh; } }
+
     #toolbar {
-      background: #111827; color: #fff; padding: 10px 14px; flex-shrink: 0;
+      background: #111827; color: #fff; padding: 10px 16px;
       display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
       z-index: 1000; box-shadow: 0 2px 8px rgba(0,0,0,0.25);
     }
-    .primary-actions, .route-btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-
+    .route-btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .btn {
-      border: none; padding: 8px 12px; border-radius: 7px; cursor: pointer;
+      border: none; padding: 7px 12px; border-radius: 6px; cursor: pointer;
       font-size: 13px; font-weight: 600; color: #fff; transition: 0.15s;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      opacity: 0.92; flex-shrink: 0; touch-action: manipulation; white-space: nowrap;
+      display: flex; align-items: center; gap: 6px; opacity: 0.85;
     }
-    .btn:hover, .btn.active { opacity: 1; box-shadow: 0 0 0 2px #fff; }
-    .btn-find { background: #f59e0b; color: #111827; font-weight: 800; opacity: 1; }
-    .btn-find:hover { background: #fbbf24; }
-    .btn-tool { background: #374151; font-weight: 600; }
+    .btn:hover, .btn.active { opacity: 1; transform: translateY(-1px); box-shadow: 0 0 0 2px #fff; }
+    .btn-tool { background: #374151; font-weight: 500; }
+    .btn-find { background: #f59e0b; color: #111827; font-weight: 700; opacity: 1; }
 
-    /* LAYOUT PRINCIPAL */
-    #main { display: flex; flex: 1; position: relative; min-height: 0; width: 100%; }
-    #map-wrapper { position: relative; flex: 1; min-height: 0; min-width: 0; width: 100%; height: 100%; }
-    #map { width: 100%; height: 100%; z-index: 1; }
+    #main { display: flex; flex: 1; position: relative; }
+    #map { flex: 1; height: 100%; z-index: 1; position: relative; }
 
-    /* LISTA DE PARADAS */
     #sidebar {
       width: 370px; background: #ffffff; border-left: 1px solid #d1d5db;
-      display: flex; flex-direction: column; overflow: hidden; z-index: 900; flex-shrink: 0;
+      display: flex; flex-direction: column; overflow: hidden; z-index: 900;
     }
     #sidebar-header {
-      padding: 12px 14px; background: #1f2937; color: #fff; flex-shrink: 0;
-      font-size: 14.5px; font-weight: 700; display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 16px; background: #1f2937; color: #fff;
+      font-size: 16px; font-weight: 700; display: flex; justify-content: space-between; align-items: center;
     }
-    #sidebar-close-mobile {
-      display: none; background: #374151; color: #fff; border: none; border-radius: 6px;
-      padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
-    }
-    #stops-list { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 12px; }
+    #stops-list { flex: 1; overflow-y: auto; padding: 10px 12px; }
     .stop-item {
-      display: flex; align-items: flex-start; gap: 10px; padding: 9px 8px;
+      display: flex; align-items: flex-start; gap: 10px; padding: 8px;
       border-bottom: 1px solid #e5e7eb; cursor: pointer; border-radius: 6px;
     }
-    .stop-item:hover, .stop-item:active { background: #f3f4f6; }
+    .stop-item:hover { background: #f3f4f6; }
     .stop-badge {
       min-width: 26px; height: 26px; border-radius: 50%; color: #fff;
       font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.3); margin-top: 2px; flex-shrink: 0;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3); margin-top: 2px;
     }
     .stop-info { flex: 1; font-size: 12.5px; color: #111827; }
     .stop-name { font-weight: 600; line-height: 1.3; }
     .stop-times { color: #4b5563; font-size: 11.5px; margin-top: 3px; font-weight: 500; }
 
-    /* ICONOS EN MAPA */
     .map-number-icon {
       border-radius: 50%; color: #ffffff; font-weight: 800; font-size: 13px;
       display: flex; align-items: center; justify-content: center;
@@ -72,424 +65,335 @@
     .map-plant-icon {
       background: #111827; color: #facc15; border-radius: 6px; font-weight: 900;
       font-size: 11px; display: flex; align-items: center; justify-content: center;
-      border: 2px solid #facc15; box-shadow: 0 3px 8px rgba(0,0,0,0.5); padding: 2px 6px;
+      border: 2px solid #facc15; box-shadow: 0 3px 8px rgba(0,0,0,0.5); padding: 2px 5px;
       white-space: nowrap;
     }
+
     .map-home-icon {
       background: #ffffff; color: #000; border-radius: 50%; font-size: 18px;
       display: flex; align-items: center; justify-content: center;
-      border: 3px solid #f59e0b; box-shadow: 0 4px 12px rgba(0,0,0,0.45);
-      width: 38px; height: 38px;
+      border: 2px solid #f59e0b; box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+      width: 34px; height: 34px;
     }
 
-    /* CAPA DE SELECCIÓN DE DOMICILIO (FUERA DE #map PARA NO BLOQUEAR TAPS EN MÓVIL) */
-    #pin-instruction {
-      display: none; position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
-      background: rgba(17, 24, 39, 0.92); color: #fff; padding: 9px 14px; border-radius: 10px;
-      font-size: 13px; font-weight: 600; text-align: center; z-index: 1200;
-      width: min(92%, 380px); box-shadow: 0 4px 14px rgba(0,0,0,0.35); pointer-events: none;
+    #location-modal {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(17, 24, 39, 0.8); z-index: 3000; justify-content: center; align-items: center;
+      backdrop-filter: blur(4px);
     }
+    .modal-content {
+      background: #ffffff; padding: 24px; border-radius: 12px; width: 340px;
+      text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    }
+    .modal-content h3 { margin-bottom: 12px; color: #111827; font-size: 18px; }
+    .modal-content p { font-size: 14px; margin-bottom: 24px; color: #4b5563; line-height: 1.5; }
+    .modal-buttons { display: flex; justify-content: space-between; gap: 12px; }
+    .modal-btn {
+      flex: 1; padding: 12px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s; font-size: 14px;
+    }
+    .btn-cancel { background: #e5e7eb; color: #374151; }
+    .btn-accept { background: #3b82f6; color: #ffffff; }
+
+    /* === UI ESTILO UBER PARA SELECCIÓN DE DOMICILIO === */
     #center-marker-overlay {
       display: none; position: absolute; top: 50%; left: 50%;
-      transform: translate(-50%, -50%); z-index: 1100;
-      pointer-events: none; flex-direction: column; align-items: center; justify-content: center;
+      transform: translate(-50%, -50%); z-index: 1001;
+      pointer-events: none;
+      flex-direction: column; align-items: center; justify-content: center;
     }
     .crosshair-dot {
-      width: 7px; height: 7px; background: #ef4444; border: 1.5px solid #fff; border-radius: 50%;
+      width: 6px; height: 6px; background: #ef4444; border-radius: 50%;
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
     }
-    #pin-actions {
-      display: none; position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%);
-      z-index: 1200; gap: 8px; align-items: center; justify-content: center; flex-wrap: nowrap;
-      width: min(94%, 420px);
+    #confirm-location-btn {
+      display: none; position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+      background: #10b981; color: white; border: none; padding: 14px 28px; border-radius: 30px;
+      font-size: 15px; font-weight: 700; box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+      z-index: 1002; cursor: pointer; pointer-events: auto; white-space: nowrap;
+      align-items: center; gap: 8px;
     }
-    .pin-action-btn {
-      border: none; padding: 13px 16px; border-radius: 28px; font-size: 14px; font-weight: 700;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.38); cursor: pointer; touch-action: manipulation;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
-    }
-    #confirm-location-btn { background: #10b981; color: #fff; flex: 1; }
-    #gps-location-btn { background: #2563eb; color: #fff; }
-    #cancel-location-btn { background: #ef4444; color: #fff; padding: 13px 14px; }
+    #confirm-location-btn:active { transform: translateX(-50%) scale(0.95); }
 
-    /* CARGA / ERROR */
-    #loading-banner {
-      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      background: #fff; color: #111827; padding: 14px 20px; border-radius: 10px;
-      font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,0.2); z-index: 1500;
-      text-align: center;
-    }
-
-    /* VISTA MÓVIL */
+    /* === REGLAS RESPONSIVAS PARA MÓVILES === */
     @media (max-width: 768px) {
-      #toolbar { flex-direction: column; align-items: stretch; padding: 8px 10px; gap: 7px; }
-      .primary-actions { display: flex; flex-wrap: nowrap; width: 100%; gap: 6px; }
-      .btn-find { flex: 1; font-size: 13.5px; padding: 10px 12px; }
-      .btn-tool { padding: 10px 10px; font-size: 12px; }
-
-      .route-btns {
-        display: flex; flex-wrap: nowrap; overflow-x: auto; width: 100%;
-        -webkit-overflow-scrolling: touch; padding-bottom: 2px; gap: 6px;
-      }
-      .route-btns::-webkit-scrollbar { display: none; }
-      .route-btns .btn { font-size: 12px; padding: 7px 11px; }
-
       #main { flex-direction: column; }
-      #map-wrapper { flex: 1; min-height: 0; }
-      #sidebar {
-        width: 100%; height: 42%; border-left: none; border-top: 2px solid #cbd5e1;
+      #map { flex: 1; height: 60vh; }
+      #sidebar { width: 100%; height: 40vh; border-left: none; border-top: 2px solid #d1d5db; }
+      #toolbar {
+        flex-wrap: nowrap; overflow-x: auto; padding: 12px 10px;
+        -webkit-overflow-scrolling: touch; justify-content: flex-start;
       }
-      #sidebar.mobile-hidden { display: none; }
-      #sidebar-close-mobile { display: inline-block; }
-
-      .pin-action-btn { font-size: 13px; padding: 12px 14px; }
-      .leaflet-popup-content { margin: 10px 12px !important; max-width: 245px !important; }
+      #toolbar::-webkit-scrollbar { display: none; }
+      .route-btns { flex-wrap: nowrap; }
+      .btn { white-space: nowrap; font-size: 12px; padding: 8px 12px; }
+      .modal-content { width: 90%; padding: 20px; }
     }
   </style>
 </head>
 <body>
 
 <div id="toolbar">
-  <div class="primary-actions">
-    <button class="btn btn-find" id="btn-find-route" onclick="startLocationSelection()">📍 Encuentra tu ruta</button>
-    <button class="btn btn-tool" id="toggle-snap" onclick="toggleRoutingMode()">📏 Línea Directa</button>
-    <button class="btn btn-tool" id="toggle-sidebar-btn" onclick="toggleSidebar()">📋 Paradas</button>
-  </div>
   <div class="route-btns" id="route-buttons">
-    <button class="btn active" style="background:#374151" onclick="selectRoute('ALL', this)">🗺️ Todas (6)</button>
+    <button class="btn btn-find" onclick="openLocationModal()">📍 Encuentra tu ruta</button>
+    <button class="btn active" style="background:#374151" onclick="selectRoute('ALL', this)">🗺️ Ver Todas (6)</button>
+  </div>
+  <div class="route-btns">
+    <button class="btn btn-tool" id="toggle-snap" onclick="toggleRoutingMode()">📏 Trazado: Línea Directa</button>
+    <button class="btn btn-tool" onclick="toggleSidebar()">📋 Ocultar/Mostrar Lista</button>
   </div>
 </div>
 
 <div id="main">
-  <div id="map-wrapper">
-    <div id="loading-banner">Cargando mapa de rutas...</div>
-    <div id="map"></div>
-
-    <div id="pin-instruction">Desliza el mapa hasta colocar la 🏠 sobre tu domicilio y presiona Confirmar.</div>
+  <div id="map">
     <div id="center-marker-overlay">
       <div class="map-home-icon">🏠</div>
       <div class="crosshair-dot"></div>
     </div>
-    <div id="pin-actions">
-      <button type="button" class="pin-action-btn" id="gps-location-btn" onclick="centerOnGPS()">🎯 Mi GPS</button>
-      <button type="button" class="pin-action-btn" id="confirm-location-btn" onclick="confirmCenterLocation()">✅ Confirmar domicilio</button>
-      <button type="button" class="pin-action-btn" id="cancel-location-btn" onclick="abortLocationSelection()">✖</button>
-    </div>
+    <button id="confirm-location-btn" onclick="confirmCenterLocation()">✅ Confirmar domicilio</button>
   </div>
-
-  <div id="sidebar" class="mobile-hidden">
+  <div id="sidebar">
     <div id="sidebar-header">
-      <span id="sidebar-title">Todas las Paradas Oficiales</span>
-      <button type="button" id="sidebar-close-mobile" onclick="toggleSidebar()">Cerrar ✕</button>
+      <span id="sidebar-title">Todas las Rutas</span>
     </div>
     <div id="stops-list"></div>
   </div>
 </div>
 
+<div id="location-modal">
+  <div class="modal-content">
+    <h3>Encuentra tu ruta</h3>
+    <p>Desliza el mapa hasta que el icono quede exactamente sobre tu domicilio y presiona Confirmar.</p>
+    <div class="modal-buttons">
+      <button class="modal-btn btn-cancel" onclick="closeLocationModal()">Cancelar</button>
+      <button class="modal-btn btn-accept" onclick="acceptLocation()">Entendido</button>
+    </div>
+  </div>
+</div>
+
+<!-- CDN Cloudflare (cdnjs) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
-// CARGADOR RESILIENTE SIN BLOQUEO DE PANTALLA (CON TIMEOUT DE 4.5 SEGUNDOS POR SERVIDOR)
-  const LEAFLET_CDNS = [
-    { css: "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css", js: "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" },
-    { css: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css", js: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" },
-    { css: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css", js: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" }
-  ];
+  const PLANTA_DN = { lat: 22.024067, lng: -100.90627 };
 
-  function loadLeaflet(idx, onReady) {
-    if (window.L) { onReady(); return; }
-    const banner = document.getElementById("loading-banner");
-    if (idx >= LEAFLET_CDNS.length) {
-      banner.innerHTML = "⚠️ No se pudo conectar con los servidores del mapa.<br><small>Prueba cambiar entre Wi-Fi y datos móviles y recarga.</small>";
-      return;
-    }
-    banner.textContent = `Cargando mapa (servidor ${idx + 1}/${LEAFLET_CDNS.length})...`;
-
-    const oldCss = document.getElementById("leaflet-css");
-    if (oldCss) oldCss.remove();
-    const link = document.createElement("link");
-    link.id = "leaflet-css";
-    link.rel = "stylesheet";
-    link.href = LEAFLET_CDNS[idx].css;
-    link.onload = () => { if (map) map.invalidateSize(); };
-    document.head.appendChild(link);
-
-    let finished = false;
-    const script = document.createElement("script");
-    script.src = LEAFLET_CDNS[idx].js;
-    script.async = true;
-
-    const timer = setTimeout(() => {
-      if (!finished && !window.L) {
-        finished = true;
-        script.remove();
-        loadLeaflet(idx + 1, onReady);
-      }
-    }, 4500);
-
-    script.onload = () => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      if (window.L) onReady();
-      else loadLeaflet(idx + 1, onReady);
-    };
-    script.onerror = () => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      loadLeaflet(idx + 1, onReady);
-    };
-    document.head.appendChild(script);
-  }
-
-  // COORDENADAS OFICIALES CALIBRADAS (PLANTA DN + 6 RUTAS)
-  const PLANTA_DN = {"lat":22.024067,"lng":-100.90627};
   const ROUTES = {
-    "SOLEDAD_1": {
-      "name": "RUTA SOLEDAD 1",
-      "color": "#2563eb",
-      "stops": [
-        { "n": "1", "name": "AV. DEL VALLE / ESQ. CALLE VOLCÁN (Frente Iglesia Pavón)", "t1": "05:50", "t2": "18:10", "lat": 22.178218, "lng": -100.950277 },
-        { "n": "2", "name": "CARR. MÉXICO / ESQ. CALLE ESMERALDA (Plaza Esmeralda)", "t1": "05:53", "t2": "18:13", "lat": 22.178269, "lng": -100.955623 },
-        { "n": "3", "name": "AV. SOLEDAD / ESQ. SANTO DOMINGO (Frente Farmacia Guadalajara Col. San Felipe)", "t1": "05:55", "t2": "18:15", "lat": 22.175396, "lng": -100.959478 },
-        { "n": "4", "name": "GASOLINERÍA SAN LUIS / ESQ. CARR. 57 MÉXICO", "t1": "06:00", "t2": "18:20", "lat": 22.168694, "lng": -100.957056 },
-        { "n": "5", "name": "AV. VALENTÍN AMADOR / ESQ. CALLE BENITO JUÁREZ (Tienda OXXO)", "t1": "06:05", "t2": "18:25", "lat": 22.163192, "lng": -100.946375 },
-        { "n": "6", "name": "AV. VALENTÍN AMADOR / CALLE LÁZARO CÁRDENAS (San Antonio)", "t1": "06:07", "t2": "18:27", "lat": 22.16374, "lng": -100.942172 },
-        { "n": "7", "name": "CARR. 70 RIOVERDE / LATERAL TEC REGIONAL (Parada de Autobús Urbano)", "t1": "06:10", "t2": "18:30", "lat": 22.152376, "lng": -100.939483 },
-        { "n": "8", "name": "CARR. 70 RIOVERDE / ESQ. AV. GENOVEVO RIVAS GUILLÉN (Puente Peatonal, SONIGAS)", "t1": "06:12", "t2": "18:32", "lat": 22.152989, "lng": -100.934106 },
-        { "n": "9", "name": "CARR. RIOVERDE / ESQ. AV. GÁLVEZ (Antes del Semáforo)", "t1": "06:15", "t2": "18:35", "lat": 22.154086, "lng": -100.920728 },
-        { "n": "10", "name": "PERIFÉRICO OTE. / ESQ. LAGOS DE MORENO (Farmacia Guadalajara, Foresta)", "t1": "06:20", "t2": "18:40", "lat": 22.149488, "lng": -100.915371 },
-        { "n": "11", "name": "PERIFÉRICO ORIENTE / ESQ. CALLE 71 (Lateral Periférico)", "t1": "06:24", "t2": "18:44", "lat": 22.131263, "lng": -100.917466 },
-        { "n": "12", "name": "PLANTA DN", "t1": "07:10", "t2": "19:15", "lat": 22.024067, "lng": -100.90627, "isPlant": true }
+    SOLEDAD_1: {
+      name: "RUTA SOLEDAD 1", color: "#2563eb",
+      stops: [
+        { n: "1", name: "AV. DEL VALLE / ESQ. CALLE VOLCÁN (Frente Iglesia Pavón)", t1: "05:50", t2: "18:10", lat: 22.178218, lng: -100.950277 },
+        { n: "2", name: "CARR. MÉXICO / ESQ. CALLE ESMERALDA (Plaza Esmeralda)", t1: "05:53", t2: "18:13", lat: 22.178269, lng: -100.955623 },
+        { n: "3", name: "AV. SOLEDAD / ESQ. SANTO DOMINGO (Frente Farmacia Guadalajara Col. San Felipe)", t1: "05:55", t2: "18:15", lat: 22.175396, lng: -100.959478 },
+        { n: "4", name: "GASOLINERÍA SAN LUIS / ESQ. CARR. 57 MÉXICO", t1: "06:00", t2: "18:20", lat: 22.168694, lng: -100.957056 },
+        { n: "5", name: "AV. VALENTÍN AMADOR / ESQ. CALLE BENITO JUÁREZ (Tienda OXXO)", t1: "06:05", t2: "18:25", lat: 22.163192, lng: -100.946375 },
+        { n: "6", name: "AV. VALENTÍN AMADOR / CALLE LÁZARO CÁRDENAS (San Antonio)", t1: "06:07", t2: "18:27", lat: 22.16374, lng: -100.942172 },
+        { n: "7", name: "CARR. 70 RIOVERDE / LATERAL TEC REGIONAL (Parada de Autobús Urbano)", t1: "06:10", t2: "18:30", lat: 22.152376, lng: -100.939483 },
+        { n: "8", name: "CARR. 70 RIOVERDE / ESQ. AV. GENOVEVO RIVAS GUILLÉN (Puente Peatonal, SONIGAS)", t1: "06:12", t2: "18:32", lat: 22.152989, lng: -100.934106 },
+        { n: "9", name: "CARR. RIOVERDE / ESQ. AV. GÁLVEZ (Antes del Semáforo)", t1: "06:15", t2: "18:35", lat: 22.154086, lng: -100.920728 },
+        { n: "10", name: "PERIFÉRICO OTE. / ESQ. LAGOS DE MORENO (Farmacia Guadalajara, Foresta)", t1: "06:20", t2: "18:40", lat: 22.149488, lng: -100.915371 },
+        { n: "11", name: "PERIFÉRICO ORIENTE / ESQ. CALLE 71 (Lateral Periférico)", t1: "06:24", t2: "18:44", lat: 22.131263, lng: -100.917466 },
+        { n: "12", name: "PLANTA DN", t1: "07:10", t2: "19:15", lat: PLANTA_DN.lat, lng: PLANTA_DN.lng, isPlant: true }
       ]
     },
-    "SOLEDAD_2": {
-      "name": "RUTA SOLEDAD 2",
-      "color": "#7c3aed",
-      "stops": [
-        { "n": "1", "name": "FRACCIONAMIENTO EL TORO (RETORNO)", "t1": "05:45", "t2": "No aplica", "lat": 22.180818, "lng": -100.90525 },
-        { "n": "2", "name": "CALLE JULIO R. CÓRDOVA / AV. SAN RAFAEL (FARMACIA GDL)", "t1": "05:46", "t2": "18:06", "lat": 22.178462, "lng": -100.904954 },
-        { "n": "3", "name": "CALLE JULIO R. CÓRDOVA, LA VIRGEN (GLORIETA BODEGA AURRERÁ)", "t1": "05:50", "t2": "18:10", "lat": 22.177917, "lng": -100.908136 },
-        { "n": "4", "name": "CARRETERA RIOVERDE, PUENTE PRIVADAS DE LA HACIENDA", "t1": "05:57", "t2": "18:17", "lat": 22.155034, "lng": -100.910487 },
-        { "n": "5", "name": "CARR. RIOVERDE / ESQ. AV. CACTUS", "t1": "05:59", "t2": "18:19", "lat": 22.152869, "lng": -100.895245 },
-        { "n": "6", "name": "AV. CACTUS / ESQ. CALLE PALMAS (Circle K)", "t1": "06:02", "t2": "18:22", "lat": 22.15164, "lng": -100.900216 },
-        { "n": "7", "name": "AV. CACTUS / ESQ. CALLE SAN FCO.", "t1": "06:07", "t2": "18:27", "lat": 22.150906, "lng": -100.908431 },
-        { "n": "8", "name": "CALLE SAN FCO. / AV. CORDILLERA ORIENTAL", "t1": "06:08", "t2": "18:28", "lat": 22.148049, "lng": -100.908267 },
-        { "n": "9", "name": "AV. CORDILLERA ORIENTAL / ESQ. SIERRA DE ÁLVAREZ", "t1": "06:09", "t2": "18:29", "lat": 22.146484, "lng": -100.910111 },
-        { "n": "10", "name": "AV. CORDILLERA ORIENTAL / ESQ. SIERRA DE SAN PATRICIO (PANADERÍA)", "t1": "06:10", "t2": "18:30", "lat": 22.144273, "lng": -100.909986 },
-        { "n": "11", "name": "AV. SANTA ANNA / RICARDO B. ANAYA", "t1": "06:14", "t2": "18:34", "lat": 22.140516, "lng": -100.911177 },
-        { "n": "12", "name": "AV. SANTA ANNA / CALLE 99 (TIENDA ABARROTES)", "t1": "06:16", "t2": "18:36", "lat": 22.135036, "lng": -100.912587 },
-        { "n": "13", "name": "CALLE 99 / CALLE 30 (FRENTE AL OXXO)", "t1": "06:17", "t2": "18:37", "lat": 22.134578, "lng": -100.910949 },
-        { "n": "14", "name": "CALLE 99 / ESQ. CALLE 26", "t1": "06:19", "t2": "18:39", "lat": 22.133899, "lng": -100.908427 },
-        { "n": "15", "name": "CALLE 99 / ESQ. CALLE 24", "t1": "06:23", "t2": "18:43", "lat": 22.132743, "lng": -100.900864 },
-        { "n": "16", "name": "CALLE 24 / ESQ. CALLE PUERTO LIMÓN (Parada Super El Gordo)", "t1": "06:24", "t2": "18:44", "lat": 22.131401, "lng": -100.901195 },
-        { "n": "17", "name": "CALLE 24 / ESQ. CALLE VALLE DE SAN FRANCISCO (Término de Calle 71)", "t1": "06:25", "t2": "18:45", "lat": 22.128607, "lng": -100.901942 },
-        { "n": "18", "name": "CALLE VALLE DE SAN FRANCISCO / AV. SEMINARIO (Glorieta De Los Silos)", "t1": "06:27", "t2": "18:47", "lat": 22.127138, "lng": -100.899832 },
-        { "n": "19", "name": "AV. SEMINARIO / ESQ. VALLE DE ZANGARRO (Antes Puente De Los Silos, Dulcería Botanas)", "t1": "06:29", "t2": "18:49", "lat": 22.126091, "lng": -100.901449 },
-        { "n": "20", "name": "PLANTA DN", "t1": "07:10", "t2": "19:15", "lat": 22.024067, "lng": -100.90627, "isPlant": true }
+    SOLEDAD_2: {
+      name: "RUTA SOLEDAD 2", color: "#7c3aed",
+      stops: [
+        { n: "1", name: "FRACCIONAMIENTO EL TORO (RETORNO)", t1: "05:45", t2: "No aplica", lat: 22.180818, lng: -100.90525 },
+        { n: "2", name: "CALLE JULIO R. CÓRDOVA / AV. SAN RAFAEL (FARMACIA GDL)", t1: "05:46", t2: "18:06", lat: 22.178462, lng: -100.904954 },
+        { n: "3", name: "CALLE JULIO R. CÓRDOVA, LA VIRGEN (GLORIETA BODEGA AURRERÁ)", t1: "05:50", t2: "18:10", lat: 22.177917, lng: -100.908136 },
+        { n: "4", name: "CARRETERA RIOVERDE, PUENTE PRIVADAS DE LA HACIENDA", t1: "05:57", t2: "18:17", lat: 22.155034, lng: -100.910487 },
+        { n: "5", name: "CARR. RIOVERDE / ESQ. AV. CACTUS", t1: "05:59", t2: "18:19", lat: 22.152869, lng: -100.895245 },
+        { n: "6", name: "AV. CACTUS / ESQ. CALLE PALMAS (Circle K)", t1: "06:02", t2: "18:22", lat: 22.15164, lng: -100.900216 },
+        { n: "7", name: "AV. CACTUS / ESQ. CALLE SAN FCO.", t1: "06:07", t2: "18:27", lat: 22.150906, lng: -100.908431 },
+        { n: "8", name: "CALLE SAN FCO. / AV. CORDILLERA ORIENTAL", t1: "06:08", t2: "18:28", lat: 22.148049, lng: -100.908267 },
+        { n: "9", name: "AV. CORDILLERA ORIENTAL / ESQ. SIERRA DE ÁLVAREZ", t1: "06:09", t2: "18:29", lat: 22.146484, lng: -100.910111 },
+        { n: "10", name: "AV. CORDILLERA ORIENTAL / ESQ. SIERRA DE SAN PATRICIO (PANADERÍA)", t1: "06:10", t2: "18:30", lat: 22.144273, lng: -100.909986 },
+        { n: "11", name: "AV. SANTA ANNA / RICARDO B. ANAYA", t1: "06:14", t2: "18:34", lat: 22.140516, lng: -100.911177 },
+        { n: "12", name: "AV. SANTA ANNA / CALLE 99 (TIENDA ABARROTES)", t1: "06:16", t2: "18:36", lat: 22.135036, lng: -100.912587 },
+        { n: "13", name: "CALLE 99 / CALLE 30 (FRENTE AL OXXO)", t1: "06:17", t2: "18:37", lat: 22.134578, lng: -100.910949 },
+        { n: "14", name: "CALLE 99 / ESQ. CALLE 26", t1: "06:19", t2: "18:39", lat: 22.133899, lng: -100.908427 },
+        { n: "15", name: "CALLE 99 / ESQ. CALLE 24", t1: "06:23", t2: "18:43", lat: 22.132743, lng: -100.900864 },
+        { n: "16", name: "CALLE 24 / ESQ. CALLE PUERTO LIMÓN (Parada Super El Gordo)", t1: "06:24", t2: "18:44", lat: 22.131401, lng: -100.901195 },
+        { n: "17", name: "CALLE 24 / ESQ. CALLE VALLE DE SAN FRANCISCO (Término de Calle 71)", t1: "06:25", t2: "18:45", lat: 22.128607, lng: -100.901942 },
+        { n: "18", name: "CALLE VALLE DE SAN FRANCISCO / AV. SEMINARIO (Glorieta De Los Silos)", t1: "06:27", t2: "18:47", lat: 22.127138, lng: -100.899832 },
+        { n: "19", name: "AV. SEMINARIO / ESQ. VALLE DE ZANGARRO (Antes Puente De Los Silos, Dulcería Botanas)", t1: "06:29", t2: "18:49", lat: 22.126091, lng: -100.901449 },
+        { n: "20", name: "PLANTA DN", t1: "07:10", t2: "19:15", lat: PLANTA_DN.lat, lng: PLANTA_DN.lng, isPlant: true }
       ]
     },
-    "SAUCITO": {
-      "name": "RUTA SAUCITO",
-      "color": "#d9381e",
-      "stops": [
-        { "n": "1", "name": "AV. FRAY DIEGO DE LA MAGDALENA / ESQ. PLAN DE AYUTLA 1858 (Panteón Saucito)", "t1": "05:55", "t2": "18:10", "lat": 22.183321, "lng": -101.0012 },
-        { "n": "2", "name": "AV. VASCO DE QUIROGA / CALLE 4 (FRENTE A OXXO)", "t1": "05:59", "t2": "18:14", "lat": 22.175925, "lng": -100.997758 },
-        { "n": "3", "name": "AV. HERNÁN CORTÉS / AV. PEDRO MORENO (Sobre Hernán Cortés)", "t1": "06:02", "t2": "18:17", "lat": 22.17145, "lng": -100.991005 },
-        { "n": "4", "name": "AV. HERNÁN CORTÉS / AV. DAMIÁN CARMONA (REFA LA CURVA)", "t1": "06:05", "t2": "18:20", "lat": 22.172224, "lng": -100.983836 },
-        { "n": "5", "name": "AV. DE LA PAZ / ESQ. AV. EJE VIAL", "t1": "06:10", "t2": "18:25", "lat": 22.167842, "lng": -100.974528 },
-        { "n": "6", "name": "AV. EJE VIAL / CORONEL ESPINOSA (FRENTE IGLESIA TLAXCALA)", "t1": "06:12", "t2": "18:27", "lat": 22.166186, "lng": -100.974583 },
-        { "n": "7", "name": "AV. UNIVERSIDAD / ALAMEDA", "t1": "06:19", "t2": "18:34", "lat": 22.151317, "lng": -100.97307 },
-        { "n": "8", "name": "AV. UNIVERSIDAD / ESQ. CALLE 8 (Parabús Hogar del Niño)", "t1": "06:22", "t2": "18:37", "lat": 22.15128, "lng": -100.960097 },
-        { "n": "9", "name": "CARR. 57 / ESQ. CALLE GRANATE (Planta Mercurio)", "t1": "06:26", "t2": "18:41", "lat": 22.140012, "lng": -100.941025 },
-        { "n": "10", "name": "CARR. 57 / ESQ. CALLE TOPACIO (Parador Agencia KIA - HONDA)", "t1": "06:28", "t2": "18:43", "lat": 22.136008, "lng": -100.935054 },
-        { "n": "11", "name": "CARR. 57 / HOTEL HOLIDAY INN QUIJOTE (Estacionamiento)", "t1": "06:29", "t2": "18:44", "lat": 22.132228, "lng": -100.929335 },
-        { "n": "12", "name": "PLANTA DN", "t1": "07:10", "t2": "19:15", "lat": 22.024067, "lng": -100.90627, "isPlant": true }
+    SAUCITO: {
+      name: "RUTA SAUCITO", color: "#d9381e",
+      stops: [
+        { n: "1", name: "AV. FRAY DIEGO DE LA MAGDALENA / ESQ. PLAN DE AYUTLA 1858 (Panteón Saucito)", t1: "05:55", t2: "18:10", lat: 22.183321, lng: -101.0012 },
+        { n: "2", name: "AV. VASCO DE QUIROGA / CALLE 4 (FRENTE A OXXO)", t1: "05:59", t2: "18:14", lat: 22.175925, lng: -100.997758 },
+        { n: "3", name: "AV. HERNÁN CORTÉS / AV. PEDRO MORENO (Sobre Hernán Cortés)", t1: "06:02", t2: "18:17", lat: 22.17145, lng: -100.991005 },
+        { n: "4", name: "AV. HERNÁN CORTÉS / AV. DAMIÁN CARMONA (REFA LA CURVA)", t1: "06:05", t2: "18:20", lat: 22.172224, lng: -100.983836 },
+        { n: "5", name: "AV. DE LA PAZ / ESQ. AV. EJE VIAL", t1: "06:10", t2: "18:25", lat: 22.167842, lng: -100.974528 },
+        { n: "6", name: "AV. EJE VIAL / CORONEL ESPINOSA (FRENTE IGLESIA TLAXCALA)", t1: "06:12", t2: "18:27", lat: 22.166186, lng: -100.974583 },
+        { n: "7", name: "AV. UNIVERSIDAD / ALAMEDA", t1: "06:19", t2: "18:34", lat: 22.151317, lng: -100.97307 },
+        { n: "8", name: "AV. UNIVERSIDAD / ESQ. CALLE 8 (Parabús Hogar del Niño)", t1: "06:22", t2: "18:37", lat: 22.15128, lng: -100.960097 },
+        { n: "9", name: "CARR. 57 / ESQ. CALLE GRANATE (Planta Mercurio)", t1: "06:26", t2: "18:41", lat: 22.140012, lng: -100.941025 },
+        { n: "10", name: "CARR. 57 / ESQ. CALLE TOPACIO (Parador Agencia KIA - HONDA)", t1: "06:28", t2: "18:43", lat: 22.136008, lng: -100.935054 },
+        { n: "11", name: "CARR. 57 / HOTEL HOLIDAY INN QUIJOTE (Estacionamiento)", t1: "06:29", t2: "18:44", lat: 22.132228, lng: -100.929335 },
+        { n: "12", name: "PLANTA DN", t1: "07:10", t2: "19:15", lat: PLANTA_DN.lat, lng: PLANTA_DN.lng, isPlant: true }
       ]
     },
-    "SAN_LUIS": {
-      "name": "RUTA SAN LUIS",
-      "color": "#059669",
-      "stops": [
-        { "n": "1", "name": "AV. CALZADA GPE. / CALLE GRAL. FUERO (Antig. Caja Del Agua)", "t1": "05:55", "t2": "18:10", "lat": 22.145248, "lng": -100.974392 },
-        { "n": "2", "name": "AV. CALZADA GPE. / ESQ. CARLOS DIEZ GUTIÉRREZ (Edif. Cruz Roja Mexicana)", "t1": "05:59", "t2": "18:12", "lat": 22.14, "lng": -100.972491 },
-        { "n": "3", "name": "AV. CALZADA GPE. / ESQ. AV. HIMNO NACIONAL (Pizzas Bubbas)", "t1": "06:02", "t2": "18:14", "lat": 22.133717, "lng": -100.96999 },
-        { "n": "4", "name": "AV. CONSTITUCIÓN / ESQ. AV. SALVADOR NAVA (Entre Cuchilla)", "t1": "06:05", "t2": "18:18", "lat": 22.131727, "lng": -100.964334 },
-        { "n": "5", "name": "AV. CONSTITUCIÓN / REPÚBLICA DE ARGENTINA (ESQ. OXXO)", "t1": "06:10", "t2": "18:21", "lat": 22.125247, "lng": -100.959447 },
-        { "n": "6", "name": "AV. CONSTITUCIÓN / REPÚBLICA DE COLOMBIA (ESQ. PAPELERÍA, Frente Aurrerá)", "t1": "06:12", "t2": "18:22", "lat": 22.122921, "lng": -100.958382 },
-        { "n": "7", "name": "CAMINO AL AGUAJE / ESQ. AV. SIMÓN DÍAZ (Iglesia Piedra)", "t1": "06:14", "t2": "18:24", "lat": 22.118835, "lng": -100.955278 },
-        { "n": "8", "name": "CAMINO AL AGUAJE / ESQ. CALLE DE COMANDANTES (Residencial del Bosque, Tienda OXXO)", "t1": "06:19", "t2": "18:26", "lat": 22.119076, "lng": -100.951116 },
-        { "n": "9", "name": "AV. FRANK ZARAT / ESQ. AV. SALK", "t1": "06:22", "t2": "18:28", "lat": 22.119844, "lng": -100.944236 },
-        { "n": "10", "name": "AV. OBSERVATORIO / ESQ. ANTIGUO CAMINO A SIMÓN DÍAZ", "t1": "06:24", "t2": "18:29", "lat": 22.12078, "lng": -100.939827 },
-        { "n": "11", "name": "ANTIGUO CAMINO A SIMÓN DÍAZ / ESQ. TROJES DEL DESIERTO (Frente Deptvo. Trojes)", "t1": "06:26", "t2": "18:31", "lat": 22.121717, "lng": -100.935661 },
-        { "n": "12", "name": "AV. TURQUESA / ESQ. MTZ. DE LA VEGA", "t1": "06:28", "t2": "18:32", "lat": 22.12417, "lng": -100.92775 },
-        { "n": "13", "name": "AV. INDUSTRIAS / ALTURA EJE 104", "t1": "06:29", "t2": "18:40", "lat": 22.120518, "lng": -100.916922 },
-        { "n": "14", "name": "PLANTA DN", "t1": "07:10", "t2": "19:15", "lat": 22.024067, "lng": -100.90627, "isPlant": true }
+    SAN_LUIS: {
+      name: "RUTA SAN LUIS", color: "#059669",
+      stops: [
+        { n: "1", name: "AV. CALZADA GPE. / CALLE GRAL. FUERO (Antig. Caja Del Agua)", t1: "05:55", t2: "18:10", lat: 22.145248, lng: -100.974392 },
+        { n: "2", name: "AV. CALZADA GPE. / ESQ. CARLOS DIEZ GUTIÉRREZ (Edif. Cruz Roja Mexicana)", t1: "05:59", t2: "18:12", lat: 22.14, lng: -100.972491 },
+        { n: "3", name: "AV. CALZADA GPE. / ESQ. AV. HIMNO NACIONAL (Pizzas Bubbas)", t1: "06:02", t2: "18:14", lat: 22.133717, lng: -100.96999 },
+        { n: "4", name: "AV. CONSTITUCIÓN / ESQ. AV. SALVADOR NAVA (Entre Cuchilla)", t1: "06:05", t2: "18:18", lat: 22.131727, lng: -100.964334 },
+        { n: "5", name: "AV. CONSTITUCIÓN / REPÚBLICA DE ARGENTINA (ESQ. OXXO)", t1: "06:10", t2: "18:21", lat: 22.125247, lng: -100.959447 },
+        { n: "6", name: "AV. CONSTITUCIÓN / REPÚBLICA DE COLOMBIA (ESQ. PAPELERÍA, Frente Aurrerá)", t1: "06:12", t2: "18:22", lat: 22.122921, lng: -100.958382 },
+        { n: "7", name: "CAMINO AL AGUAJE / ESQ. AV. SIMÓN DÍAZ (Iglesia Piedra)", t1: "06:14", t2: "18:24", lat: 22.118835, lng: -100.955278 },
+        { n: "8", name: "CAMINO AL AGUAJE / ESQ. CALLE DE COMANDANTES (Residencial del Bosque, Tienda OXXO)", t1: "06:19", t2: "18:26", lat: 22.119076, lng: -100.951116 },
+        { n: "9", name: "AV. FRANK ZARAT / ESQ. AV. SALK", t1: "06:22", t2: "18:28", lat: 22.119844, lng: -100.944236 },
+        { n: "10", name: "AV. OBSERVATORIO / ESQ. ANTIGUO CAMINO A SIMÓN DÍAZ", t1: "06:24", t2: "18:29", lat: 22.12078, lng: -100.939827 },
+        { n: "11", name: "ANTIGUO CAMINO A SIMÓN DÍAZ / ESQ. TROJES DEL DESIERTO (Frente Deptvo. Trojes)", t1: "06:26", t2: "18:31", lat: 22.121717, lng: -100.935661 },
+        { n: "12", name: "AV. TURQUESA / ESQ. MTZ. DE LA VEGA", t1: "06:28", t2: "18:32", lat: 22.12417, lng: -100.92775 },
+        { n: "13", name: "AV. INDUSTRIAS / ALTURA EJE 104", t1: "06:29", t2: "18:40", lat: 22.120518, lng: -100.916922 },
+        { n: "14", name: "PLANTA DN", t1: "07:10", t2: "19:15", lat: PLANTA_DN.lat, lng: PLANTA_DN.lng, isPlant: true }
       ]
     },
-    "POZOS": {
-      "name": "RUTA POZOS",
-      "color": "#d97706",
-      "stops": [
-        { "n": "1", "name": "CAMINO A SANTA RITA (Depósito El Rodeo)", "t1": "06:10", "t2": "18:20", "lat": 22.116215, "lng": -100.852595 },
-        { "n": "2", "name": "OXXO D RADA, JOSÉ HDZ. GUERRA CAMPIÑA", "t1": "06:15", "t2": "18:25", "lat": 22.105724, "lng": -100.852073 },
-        { "n": "3", "name": "OXXO SOLEA, FRACC. SOLEA", "t1": "06:17", "t2": "18:25", "lat": 22.102795, "lng": -100.843296 },
-        { "n": "4", "name": "ENTRADA A FRACCIONAMIENTO DEVAN", "t1": "06:20", "t2": "18:30", "lat": 22.105705, "lng": -100.846347 },
-        { "n": "5", "name": "BELLAVISTA", "t1": "06:25", "t2": "18:35", "lat": 22.102427, "lng": -100.865229 },
-        { "n": "6", "name": "TORTAS GIGANTES, FRENTE A GASOLINERA POZOS", "t1": "06:27", "t2": "18:37", "lat": 22.096845, "lng": -100.869698 },
-        { "n": "7", "name": "CALLE JULIÁN DE LOS REYES / ANTIGUO CAMINO A SANTA MARÍA (OXXO y Circle K)", "t1": "06:48", "t2": "18:55", "lat": 22.095476, "lng": -100.87859 },
-        { "n": "8", "name": "CARRETERA 57 DESCANSO LA NORIA", "t1": "06:55", "t2": "18:59", "lat": 22.062355, "lng": -100.866827 },
-        { "n": "9", "name": "PLANTA DN", "t1": "07:10", "t2": "19:15", "lat": 22.024067, "lng": -100.90627, "isPlant": true }
+    POZOS: {
+      name: "RUTA POZOS", color: "#d97706",
+      stops: [
+        { n: "1", name: "CAMINO A SANTA RITA (Depósito El Rodeo)", t1: "06:10", t2: "18:20", lat: 22.116215, lng: -100.852595 },
+        { n: "2", name: "OXXO D RADA, JOSÉ HDZ. GUERRA CAMPIÑA", t1: "06:15", t2: "18:25", lat: 22.105724, lng: -100.852073 },
+        { n: "3", name: "OXXO SOLEA, FRACC. SOLEA", t1: "06:17", t2: "18:25", lat: 22.102795, lng: -100.843296 },
+        { n: "4", name: "ENTRADA A FRACCIONAMIENTO DEVAN", t1: "06:20", t2: "18:30", lat: 22.105705, lng: -100.846347 },
+        { n: "5", name: "BELLAVISTA", t1: "06:25", t2: "18:35", lat: 22.102427, lng: -100.865229 },
+        { n: "6", name: "TORTAS GIGANTES, FRENTE A GASOLINERA POZOS", t1: "06:27", t2: "18:37", lat: 22.096845, lng: -100.869698 },
+        { n: "7", name: "CALLE JULIÁN DE LOS REYES / ANTIGUO CAMINO A SANTA MARÍA (OXXO y Circle K)", t1: "06:48", t2: "18:55", lat: 22.095476, lng: -100.87859 },
+        { n: "8", name: "CARRETERA 57 DESCANSO LA NORIA", t1: "06:55", t2: "18:59", lat: 22.062355, lng: -100.866827 },
+        { n: "9", name: "PLANTA DN", t1: "07:10", t2: "19:15", lat: PLANTA_DN.lat, lng: PLANTA_DN.lng, isPlant: true }
       ]
     },
-    "NORTE": {
-      "name": "RUTA NORTE",
-      "color": "#0891b2",
-      "stops": [
-        { "n": "1", "name": "ANILLO PERIFÉRICO NTE. / AV. PUERTA REAL (OXXO Puerta Real)", "t1": "05:53", "t2": "18:10", "lat": 22.214685, "lng": -100.937562 },
-        { "n": "2", "name": "ANILLO PERIFÉRICO NTE. / CAMINO EJIDO MILPILLAS (Esquina Cementerio Municipal Milpillas)", "t1": "05:57", "t2": "18:14", "lat": 22.216309, "lng": -100.956253 },
-        { "n": "3", "name": "ANILLO PERIFÉRICO NTE. / PASANDO CAMINO A PEÑASCO (Golden Friction)", "t1": "05:59", "t2": "18:16", "lat": 22.218317, "lng": -100.970342 },
-        { "n": "4", "name": "ANILLO PERIFÉRICO NTE. / C. DEL ARROZ (Molinos del Rey)", "t1": "06:01", "t2": "18:18", "lat": 22.216441, "lng": -100.979561 },
-        { "n": "5", "name": "ANILLO PERIFÉRICO NTE. / AFUERA DE COCA COLA (Local de Venta al Público)", "t1": "06:03", "t2": "18:20", "lat": 22.21294, "lng": -100.990216 },
-        { "n": "6", "name": "AV. DEL SAUCE / CIRCUITO VILLAS DEL SAUCE (Afuera de Grupo Energéticos)", "t1": "06:05", "t2": "18:22", "lat": 22.209463, "lng": -100.994774 },
-        { "n": "7", "name": "AV. DEL SAUCE / AV. POPOCATÉPETL (En Comex)", "t1": "06:07", "t2": "18:24", "lat": 22.203351, "lng": -100.996871 },
-        { "n": "8", "name": "AV. POPOCATÉPETL / CERRO DE MITRAS (Esquina)", "t1": "06:09", "t2": "18:26", "lat": 22.203041, "lng": -100.999758 },
-        { "n": "9", "name": "AV. POPOCATÉPETL / PÁNFILO NATERA (Súper y Carnicería San Luis)", "t1": "06:12", "t2": "18:29", "lat": 22.201255, "lng": -101.005659 },
-        { "n": "10", "name": "PÁNFILO NATERA / C. SAN VICENTE MÁRTIR (Elektra)", "t1": "06:16", "t2": "18:33", "lat": 22.196305, "lng": -101.003728 },
-        { "n": "11", "name": "PÁNFILO NATERA / AV. SAUCE (OXXO Sauce sobre Pánfilo)", "t1": "06:18", "t2": "18:35", "lat": 22.189826, "lng": -101.00108 },
-        { "n": "12", "name": "PLANTA DN", "t1": "07:10", "t2": "19:15", "lat": 22.024067, "lng": -100.90627, "isPlant": true }
+    NORTE: {
+      name: "RUTA NORTE", color: "#0891b2",
+      stops: [
+        { n: "1", name: "ANILLO PERIFÉRICO NTE. / AV. PUERTA REAL (OXXO Puerta Real)", t1: "05:53", t2: "18:10", lat: 22.214685, lng: -100.937562 },
+        { n: "2", name: "ANILLO PERIFÉRICO NTE. / CAMINO EJIDO MILPILLAS (Esquina Cementerio Municipal Milpillas)", t1: "05:57", t2: "18:14", lat: 22.216309, lng: -100.956253 },
+        { n: "3", name: "ANILLO PERIFÉRICO NTE. / PASANDO CAMINO A PEÑASCO (Golden Friction)", t1: "05:59", t2: "18:16", lat: 22.218317, lng: -100.970342 },
+        { n: "4", name: "ANILLO PERIFÉRICO NTE. / C. DEL ARROZ (Molinos del Rey)", t1: "06:01", t2: "18:18", lat: 22.216441, lng: -100.979561 },
+        { n: "5", name: "ANILLO PERIFÉRICO NTE. / AFUERA DE COCA COLA (Local de Venta al Público)", t1: "06:03", t2: "18:20", lat: 22.21294, lng: -100.990216 },
+        { n: "6", name: "AV. DEL SAUCE / CIRCUITO VILLAS DEL SAUCE (Afuera de Grupo Energéticos)", t1: "06:05", t2: "18:22", lat: 22.209463, lng: -100.994774 },
+        { n: "7", name: "AV. DEL SAUCE / AV. POPOCATÉPETL (En Comex)", t1: "06:07", t2: "18:24", lat: 22.203351, lng: -100.996871 },
+        { n: "8", name: "AV. POPOCATÉPETL / CERRO DE MITRAS (Esquina)", t1: "06:09", t2: "18:26", lat: 22.203041, lng: -100.999758 },
+        { n: "9", name: "AV. POPOCATÉPETL / PÁNFILO NATERA (Súper y Carnicería San Luis)", t1: "06:12", t2: "18:29", lat: 22.201255, lng: -101.005659 },
+        { n: "10", name: "PÁNFILO NATERA / C. SAN VICENTE MÁRTIR (Elektra)", t1: "06:16", t2: "18:33", lat: 22.196305, lng: -101.003728 },
+        { n: "11", name: "PÁNFILO NATERA / AV. SAUCE (OXXO Sauce sobre Pánfilo)", t1: "06:18", t2: "18:35", lat: 22.189826, lng: -101.00108 },
+        { n: "12", name: "PLANTA DN", t1: "07:10", t2: "19:15", lat: PLANTA_DN.lat, lng: PLANTA_DN.lng, isPlant: true }
       ]
     }
   };
 
-  let map = null;
+  const map = L.map('map', { zoomControl: true }).setView([22.15, -100.96], 12);
+
+  const googleStreets = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+    maxZoom: 20, attribution: 'Map data &copy; Google'
+  }).addTo(map);
+
+  const googleHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+    maxZoom: 20, attribution: 'Map data &copy; Google'
+  });
+
+  const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: '&copy; OpenStreetMap'
+  });
+
+  L.control.layers({
+    "Google Maps (Calles)": googleStreets,
+    "Google Maps (Satélite + Calles)": googleHybrid,
+    "OpenStreetMap": osmLayer
+  }, null, { position: 'bottomright' }).addTo(map);
+
   let useStreetRouting = false;
-  let activeRouteKey = "ALL";
-  let userHomeMarker = null;
-  let userHomeRouteLayer = null;
+  let activeRouteKey = 'ALL';
   const routeLayers = {};
-  const markerIndex = {};
   const cachedGeometries = {};
 
-  function isMobileView() {
-    return window.innerWidth <= 768;
-  }
+  let userHomeMarker = null;
+  let userHomeRouteLayer = null;
 
-  function initApp() {
-    document.getElementById("loading-banner").style.display = "none";
-
-    map = L.map("map", { zoomControl: true, tapTolerance: 20 }).setView([22.14, -100.94], 12);
-
-    const googleStreets = L.tileLayer("https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", {
-      maxZoom: 20, subdomains: ["mt0", "mt1", "mt2", "mt3"], attribution: "Map data &copy; Google"
-    }).addTo(map);
-
-    const googleHybrid = L.tileLayer("https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
-      maxZoom: 20, subdomains: ["mt0", "mt1", "mt2", "mt3"], attribution: "Map data &copy; Google"
-    });
-
-    const osmLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19, attribution: "&copy; OpenStreetMap"
-    });
-
-    L.control.layers({
-      "Google Maps (Calles)": googleStreets,
-      "Google Maps (Satélite)": googleHybrid,
-      "OpenStreetMap": osmLayer
-    }, null, { position: "bottomright" }).addTo(map);
-
-    const btnContainer = document.getElementById("route-buttons");
-    Object.keys(ROUTES).forEach(key => {
-      const r = ROUTES[key];
-      const btn = document.createElement("button");
-      btn.className = "btn";
-      btn.style.background = r.color;
-      btn.textContent = "🚌 " + r.name.replace("RUTA ", "");
-      btn.onclick = () => selectRoute(key, btn);
-      btnContainer.appendChild(btn);
-    });
-
-    renderAllRoutes();
-
-    // Asegurar tamaño correcto del mapa en navegadores móviles
-    setTimeout(() => map.invalidateSize(), 250);
-    window.addEventListener("resize", () => { if (map) map.invalidateSize(); });
-    window.addEventListener("orientationchange", () => setTimeout(() => { if (map) map.invalidateSize(); }, 300));
-  }
-
-  async function fetchWithTimeout(url, timeoutMs) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timer);
-      return await res.json();
-    } catch (e) {
-      clearTimeout(timer);
-      return null;
-    }
-  }
+  const btnContainer = document.getElementById('route-buttons');
+  Object.keys(ROUTES).forEach(key => {
+    const r = ROUTES[key];
+    const btn = document.createElement('button');
+    btn.className = 'btn';
+    btn.style.background = r.color;
+    btn.innerHTML = `🚌 ${r.name.replace('RUTA ', '')}`;
+    btn.onclick = () => selectRoute(key, btn);
+    btnContainer.appendChild(btn);
+  });
 
   async function getRouteGeometry(key) {
     const stops = ROUTES[key].stops;
-    const direct = stops.map(s => [s.lat, s.lng]);
-    if (!useStreetRouting) return direct;
+    const directCoords = stops.map(s => [s.lat, s.lng]);
+    if (!useStreetRouting) return directCoords;
     if (cachedGeometries[key]) return cachedGeometries[key];
 
-    const url = "https://router.project-osrm.org/route/v1/driving/" + stops.map(s => s.lng + "," + s.lat).join(";") + "?overview=full&geometries=geojson";
-    const data = await fetchWithTimeout(url, 6000);
-    if (data && data.code === "Ok" && data.routes && data.routes[0]) {
-      const geo = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
-      cachedGeometries[key] = geo;
-      return geo;
+    const coordsStr = stops.map(s => `${s.lng},${s.lat}`).join(';');
+    const url = `https://router.project-osrm.org/route/v1/driving/${coordsStr}?overview=full&geometries=geojson`;
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data.code === 'Ok' && data.routes && data.routes[0]) {
+        const geo = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+        cachedGeometries[key] = geo;
+        return geo;
+      }
+    } catch (e) {
+      return directCoords;
     }
-    return direct;
+    return directCoords;
   }
 
   async function drawRoute(key) {
     if (routeLayers[key]) map.removeLayer(routeLayers[key]);
     const r = ROUTES[key];
     const group = L.featureGroup();
-    const path = await getRouteGeometry(key);
 
-    L.polyline(path, { color: "#ffffff", weight: 8, opacity: 0.85, lineJoin: "round" }).addTo(group);
-    L.polyline(path, { color: r.color, weight: 4.5, opacity: 1, lineJoin: "round" }).addTo(group);
+    const pathCoords = await getRouteGeometry(key);
 
-    r.stops.forEach((s, idx) => {
+    L.polyline(pathCoords, { color: '#ffffff', weight: 8, opacity: 0.85, lineJoin: 'round' }).addTo(group);
+    L.polyline(pathCoords, { color: r.color, weight: 4.5, opacity: 1, lineJoin: 'round' }).addTo(group);
+
+    r.stops.forEach((s) => {
       const icon = s.isPlant
-        ? L.divIcon({ className: "", html: `<div class="map-plant-icon">🏭 ${s.n}. PLANTA DN</div>`, iconSize: [115, 26], iconAnchor: [57, 13] })
-        : L.divIcon({ className: "", html: `<div class="map-number-icon" style="background:${r.color}; width:28px; height:28px;">${s.n}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] });
+        ? L.divIcon({ className: '', html: `<div class="map-plant-icon">🏭 ${s.n}. PLANTA DN</div>`, iconSize: [110, 26], iconAnchor: [55, 13] })
+        : L.divIcon({ className: '', html: `<div class="map-number-icon" style="background:${r.color}; width:28px; height:28px;">${s.n}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] });
 
       const marker = L.marker([s.lat, s.lng], { icon }).addTo(group);
       marker.bindPopup(`
-        <div style="font-size:13px; line-height:1.45;">
+        <div style="font-size:13px; line-height:1.4;">
           <strong style="color:${r.color}">${r.name} — Parada ${s.n}</strong><br/>
           <b>${s.name}</b><br/>
           <span>🕒 1.er Turno: <b>${s.t1}</b> | 2.º Turno: <b>${s.t2}</b></span>
         </div>
       `);
-      markerIndex[`${key}_${idx}`] = marker;
     });
 
     routeLayers[key] = group;
-    if (activeRouteKey === "ALL" || activeRouteKey === key) group.addTo(map);
+    if (activeRouteKey === 'ALL' || activeRouteKey === key) group.addTo(map);
   }
 
   async function renderAllRoutes() {
     for (const key of Object.keys(ROUTES)) await drawRoute(key);
-    updateSidebar("ALL");
+    updateSidebar('ALL');
   }
 
   function selectRoute(key, btnEl) {
-    if (!map) return;
     abortLocationSelection();
+
     activeRouteKey = key;
-    document.querySelectorAll("#route-buttons .btn").forEach(b => b.classList.remove("active"));
-    if (btnEl) btnEl.classList.add("active");
+    document.querySelectorAll('#route-buttons .btn').forEach(b => b.classList.remove('active'));
+    if (btnEl) btnEl.classList.add('active');
 
     const boundsGroup = L.featureGroup();
+
     Object.keys(ROUTES).forEach(k => {
       if (!routeLayers[k]) return;
-      if (key === "ALL" || k === key) {
+      if (key === 'ALL' || k === key) {
         if (!map.hasLayer(routeLayers[k])) map.addLayer(routeLayers[k]);
         boundsGroup.addLayer(routeLayers[k]);
       } else {
@@ -497,133 +401,89 @@
       }
     });
 
-    if (boundsGroup.getLayers().length > 0) map.fitBounds(boundsGroup.getBounds(), { padding: [30, 30] });
+    if (boundsGroup.getLayers().length > 0) map.fitBounds(boundsGroup.getBounds(), { padding: [35, 35] });
     updateSidebar(key);
   }
 
   function updateSidebar(key) {
-    const listEl = document.getElementById("stops-list");
-    const titleEl = document.getElementById("sidebar-title");
-    listEl.innerHTML = "";
-    const keysToShow = key === "ALL" ? Object.keys(ROUTES) : [key];
-    titleEl.textContent = key === "ALL" ? "Todas las Paradas Oficiales" : ROUTES[key].name;
+    const listEl = document.getElementById('stops-list');
+    const titleEl = document.getElementById('sidebar-title');
+    listEl.innerHTML = '';
+    const keysToShow = key === 'ALL' ? Object.keys(ROUTES) : [key];
+    titleEl.textContent = key === 'ALL' ? 'Todas las Paradas Oficiales' : ROUTES[key].name;
 
     keysToShow.forEach(k => {
       const r = ROUTES[k];
-      if (key === "ALL") {
-        const h = document.createElement("div");
+      if (key === 'ALL') {
+        const h = document.createElement('div');
         h.style.cssText = `background:${r.color}; color:#fff; padding:6px 10px; font-weight:700; font-size:12.5px; border-radius:4px; margin:8px 0 4px 0;`;
         h.textContent = r.name;
         listEl.appendChild(h);
       }
-      r.stops.forEach((s, idx) => {
-        const item = document.createElement("div");
-        item.className = "stop-item";
+      r.stops.forEach(s => {
+        const item = document.createElement('div');
+        item.className = 'stop-item';
         item.innerHTML = `
-          <div class="stop-badge" style="background:${s.isPlant ? "#111827" : r.color}">${s.n}</div>
+          <div class="stop-badge" style="background:${s.isPlant ? '#111827' : r.color}">${s.n}</div>
           <div class="stop-info">
             <div class="stop-name">${s.name}</div>
             <div class="stop-times">1.er Turno: <b>${s.t1}</b> &nbsp;|&nbsp; 2.º Turno: <b>${s.t2}</b></div>
           </div>
         `;
-        item.onclick = () => {
-          map.setView([s.lat, s.lng], 16);
-          const m = markerIndex[`${k}_${idx}`];
-          if (m) m.openPopup();
-        };
+        item.onclick = () => map.setView([s.lat, s.lng], 16);
         listEl.appendChild(item);
       });
     });
   }
 
   async function toggleRoutingMode() {
-    if (!map) return;
     useStreetRouting = !useStreetRouting;
-    document.getElementById("toggle-snap").textContent = useStreetRouting ? "🛣️ Por Calles" : "📏 Línea Directa";
+    const btn = document.getElementById('toggle-snap');
+    btn.textContent = useStreetRouting ? '🛣️ Trazado: Por Calles' : '📏 Trazado: Línea Directa';
     for (const key of Object.keys(ROUTES)) await drawRoute(key);
   }
 
   function toggleSidebar() {
-    const sb = document.getElementById("sidebar");
-    if (isMobileView()) {
-      sb.classList.toggle("mobile-hidden");
-    } else {
-      sb.style.display = sb.style.display === "none" ? "flex" : "none";
-    }
-    setTimeout(() => { if (map) map.invalidateSize(); }, 150);
+    const sb = document.getElementById('sidebar');
+    sb.style.display = sb.style.display === 'none' ? 'flex' : 'none';
+    map.invalidateSize();
   }
 
-  // FLUJO SIMPLIFICADO "ENCUENTRA TU RUTA" (1 SOLO TOQUE)
-  function startLocationSelection() {
-    if (!map) return;
-    if (userHomeMarker) { map.removeLayer(userHomeMarker); userHomeMarker = null; }
-    if (userHomeRouteLayer) { map.removeLayer(userHomeRouteLayer); userHomeRouteLayer = null; }
+  function openLocationModal() {
+    abortLocationSelection();
+    document.getElementById('location-modal').style.display = 'flex';
+  }
 
-    // En celular, ocultar la lista para dar pantalla completa al mapa
-    if (isMobileView()) {
-      document.getElementById("sidebar").classList.add("mobile-hidden");
-      setTimeout(() => map.invalidateSize(), 100);
-    }
-
-    document.getElementById("pin-instruction").style.display = "block";
-    document.getElementById("center-marker-overlay").style.display = "flex";
-    document.getElementById("pin-actions").style.display = "flex";
+  function closeLocationModal() {
+    document.getElementById('location-modal').style.display = 'none';
   }
 
   function abortLocationSelection() {
-    document.getElementById("pin-instruction").style.display = "none";
-    document.getElementById("center-marker-overlay").style.display = "none";
-    document.getElementById("pin-actions").style.display = "none";
+    document.getElementById('center-marker-overlay').style.display = 'none';
+    document.getElementById('confirm-location-btn').style.display = 'none';
   }
 
-  function centerOnGPS() {
-    if (!navigator.geolocation) {
-      alert("Tu dispositivo no permite GPS desde el navegador. Desliza el mapa manualmente.");
-      return;
-    }
-    const gpsBtn = document.getElementById("gps-location-btn");
-    gpsBtn.textContent = "⏳...";
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        gpsBtn.textContent = "🎯 Mi GPS";
-        map.setView([pos.coords.latitude, pos.coords.longitude], 16);
-      },
-      () => {
-        gpsBtn.textContent = "🎯 Mi GPS";
-        alert("No se pudo obtener tu GPS. Desliza el mapa manualmente para poner la 🏠 en tu casa.");
-      },
-      { enableHighAccuracy: true, timeout: 7000 }
-    );
+  function acceptLocation() {
+    closeLocationModal();
+    if (userHomeMarker) map.removeLayer(userHomeMarker);
+    if (userHomeRouteLayer) map.removeLayer(userHomeRouteLayer);
+
+    document.getElementById('center-marker-overlay').style.display = 'flex';
+    document.getElementById('confirm-location-btn').style.display = 'flex';
   }
 
   function confirmCenterLocation() {
-    if (!map) return;
     abortLocationSelection();
     const center = map.getCenter();
-    const homeIcon = L.divIcon({ className: "", html: `<div class="map-home-icon">🏠</div>`, iconSize: [38, 38], iconAnchor: [19, 19] });
+    const homeIcon = L.divIcon({ className: '', html: `<div class="map-home-icon">🏠</div>`, iconSize: [34, 34], iconAnchor: [17, 17] });
     userHomeMarker = L.marker(center, { icon: homeIcon }).addTo(map);
     calculateClosestStop(center);
   }
 
-  function buildResultPopupHtml(closestRoute, closestStop, distText, extraText) {
-    const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${closestStop.lat},${closestStop.lng}&travelmode=walking`;
-    return `
-      <div style="font-size:13px; line-height:1.5; color:#111827;">
-        <div style="background:${closestRoute.color}; color:#fff; padding:4px 8px; border-radius:5px; font-weight:700; margin-bottom:6px; text-align:center;">
-          Ruta más cercana: ${closestRoute.name.replace("RUTA ", "")}
-        </div>
-        <strong>Parada ${closestStop.n}:</strong> ${closestStop.name}<br/>
-        <strong>Horarios:</strong> 1.º ${closestStop.t1} | 2.º ${closestStop.t2}<br/>
-        <strong>Distancia:</strong> ${distText} ${extraText ? `<span style="color:#4b5563;">(${extraText})</span>` : ""}
-        <div style="margin-top:8px; text-align:center;">
-          <a href="${gmapsUrl}" target="_blank" rel="noopener" style="display:inline-block; background:#111827; color:#fff; text-decoration:none; padding:5px 10px; border-radius:5px; font-size:12px; font-weight:600;">🗺️ Cómo llegar en Google Maps</a>
-        </div>
-      </div>
-    `;
-  }
-
   async function calculateClosestStop(homeLatLng) {
-    let closestStop = null, closestRoute = null, minDistance = Infinity;
+    let closestStop = null;
+    let closestRoute = null;
+    let minDistance = Infinity;
 
     Object.keys(ROUTES).forEach(rKey => {
       const route = ROUTES[rKey];
@@ -636,31 +496,43 @@
 
     if (!closestStop) return;
 
-    // 1. Respuesta inmediata en pantalla (nunca se congela en celular)
-    const straightKm = (minDistance / 1000).toFixed(2);
-    if (userHomeRouteLayer) map.removeLayer(userHomeRouteLayer);
-    userHomeRouteLayer = L.polyline([[homeLatLng.lat, homeLatLng.lng], [closestStop.lat, closestStop.lng]], {
-      color: "#f59e0b", weight: 4, dashArray: "8, 8", opacity: 0.9
-    }).addTo(map);
-
-    userHomeMarker.bindPopup(buildResultPopupHtml(closestRoute, closestStop, `${straightKm} km`, "en línea recta")).openPopup();
-    map.fitBounds(L.latLngBounds([homeLatLng, [closestStop.lat, closestStop.lng]]), { padding: [55, 55], maxZoom: 16 });
-
-    // 2. Mejora en segundo plano con trazado por calles (máx. 5 s de espera)
     const url = `https://router.project-osrm.org/route/v1/driving/${homeLatLng.lng},${homeLatLng.lat};${closestStop.lng},${closestStop.lat}?overview=full&geometries=geojson`;
-    const data = await fetchWithTimeout(url, 5000);
-    if (data && data.code === "Ok" && data.routes && data.routes[0]) {
-      const geo = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
-      const distKm = (data.routes[0].distance / 1000).toFixed(2);
-      const timeMin = Math.ceil(data.routes[0].duration / 60);
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data.code === 'Ok' && data.routes[0]) {
+        const geo = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+        const distKm = (data.routes[0].distance / 1000).toFixed(2);
+        const timeMin = Math.ceil(data.routes[0].duration / 60);
 
-      if (userHomeRouteLayer) map.removeLayer(userHomeRouteLayer);
-      userHomeRouteLayer = L.polyline(geo, { color: "#f59e0b", weight: 4.5, dashArray: "8, 8", opacity: 0.95 }).addTo(map);
-      userHomeMarker.setPopupContent(buildResultPopupHtml(closestRoute, closestStop, `${distKm} km`, `~${timeMin} min en auto`));
+        if (userHomeRouteLayer) map.removeLayer(userHomeRouteLayer);
+        userHomeRouteLayer = L.polyline(geo, { color: '#f59e0b', weight: 4, dashArray: '8, 8', opacity: 0.9 }).addTo(map);
+
+        userHomeMarker.bindPopup(`
+          <div style="font-size:13px; line-height:1.6; color:#111827;">
+            <div style="background:${closestRoute.color}; color:#fff; padding:3px 6px; border-radius:4px; font-weight:700; margin-bottom:5px; text-align:center;">
+              Ruta más cercana: ${closestRoute.name.replace('RUTA ', '')}
+            </div>
+            <strong>Parada ${closestStop.n}:</strong> ${closestStop.name}<br>
+            <strong>Horarios:</strong> 1.º ${closestStop.t1} | 2.º ${closestStop.t2}<br>
+            <strong>Distancia:</strong> ${distKm} km<br>
+            <strong>Tiempo aprox.:</strong> ${timeMin} min
+          </div>
+        `).openPopup();
+      }
+    } catch (error) {
+      userHomeMarker.bindPopup(`
+        <div style="font-size:13px; line-height:1.6;">
+          <strong style="color:${closestRoute.color}">Ruta recomendada: ${closestRoute.name}</strong><br>
+          <strong>Parada ${closestStop.n}:</strong> ${closestStop.name}<br>
+          <strong>Horarios:</strong> 1.º ${closestStop.t1} | 2.º ${closestStop.t2}<br>
+          <em>*No se pudo calcular el trayecto por calles.</em>
+        </div>
+      `).openPopup();
     }
   }
 
-  loadLeaflet(0, initApp);
+  renderAllRoutes();
 </script>
 </body>
 </html>
