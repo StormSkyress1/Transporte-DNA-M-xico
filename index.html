@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Mapa de Rutas de Transporte - Planta DN</title>
-  <link id="leaflet-css" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif; }
     html, body { width: 100%; height: 100vh; overflow: hidden; background: #f4f6f8; -webkit-tap-highlight-color: transparent; }
@@ -188,28 +187,57 @@
 </div>
 
 <script>
-  // CARGADOR RESILIENTE DE LEAFLET (3 CDNs DE RESPALDO PARA REDES MÓVILES)
+// CARGADOR RESILIENTE SIN BLOQUEO DE PANTALLA (CON TIMEOUT DE 4.5 SEGUNDOS POR SERVIDOR)
   const LEAFLET_CDNS = [
-    { css: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css", js: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" },
     { css: "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css", js: "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" },
-    { css: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css", js: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" }
+    { css: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css", js: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" },
+    { css: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css", js: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" }
   ];
 
   function loadLeaflet(idx, onReady) {
     if (window.L) { onReady(); return; }
+    const banner = document.getElementById("loading-banner");
     if (idx >= LEAFLET_CDNS.length) {
-      document.getElementById("loading-banner").innerHTML = "⚠️ No se pudo cargar el mapa.<br><small>Revisa tu conexión a internet y recarga la página.</small>";
+      banner.innerHTML = "⚠️ No se pudo conectar con los servidores del mapa.<br><small>Prueba cambiar entre Wi-Fi y datos móviles y recarga.</small>";
       return;
     }
-    if (idx > 0) {
-      const cssEl = document.getElementById("leaflet-css");
-      if (cssEl) cssEl.href = LEAFLET_CDNS[idx].css;
-    }
+    banner.textContent = `Cargando mapa (servidor ${idx + 1}/${LEAFLET_CDNS.length})...`;
+
+    const oldCss = document.getElementById("leaflet-css");
+    if (oldCss) oldCss.remove();
+    const link = document.createElement("link");
+    link.id = "leaflet-css";
+    link.rel = "stylesheet";
+    link.href = LEAFLET_CDNS[idx].css;
+    link.onload = () => { if (map) map.invalidateSize(); };
+    document.head.appendChild(link);
+
+    let finished = false;
     const script = document.createElement("script");
     script.src = LEAFLET_CDNS[idx].js;
     script.async = true;
-    script.onload = () => { if (window.L) onReady(); else loadLeaflet(idx + 1, onReady); };
-    script.onerror = () => loadLeaflet(idx + 1, onReady);
+
+    const timer = setTimeout(() => {
+      if (!finished && !window.L) {
+        finished = true;
+        script.remove();
+        loadLeaflet(idx + 1, onReady);
+      }
+    }, 4500);
+
+    script.onload = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      if (window.L) onReady();
+      else loadLeaflet(idx + 1, onReady);
+    };
+    script.onerror = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      loadLeaflet(idx + 1, onReady);
+    };
     document.head.appendChild(script);
   }
 
